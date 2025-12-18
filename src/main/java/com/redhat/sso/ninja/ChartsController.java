@@ -19,6 +19,7 @@ import com.redhat.sso.ninja.chart.ChartJson;
 import com.redhat.sso.ninja.chart.DataSet;
 import com.redhat.sso.ninja.utils.LevelsUtil;
 import com.redhat.sso.ninja.utils.MapBuilder;
+import com.redhat.sso.ninja.utils.Tuple;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
@@ -208,7 +209,7 @@ public class ChartsController {
         int total = getTotalPoints(username);
         Map<String, String> userInfo = database.getUsers().get(username);
         if (userInfo != null && userInfo.get("level") != null) {
-            var nextLevel = levelsUtil.getNextLevel(userInfo.get("level"));
+            Tuple<Integer, String> nextLevel = levelsUtil.getNextLevel(userInfo.get("level"));
             if (nextLevel != null) {
                 Integer pointsToNextLevel = nextLevel.getLeft() - total;
                 if (pointsToNextLevel < 0) pointsToNextLevel = 0;

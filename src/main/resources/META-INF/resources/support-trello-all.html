@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta http-equiv="cache-control" content="no-cache"/>
+	<meta charset="utf-8"/>
+	<meta http-equiv="X-UA-Compatible" content="IE=edge"/>
+	<meta name="viewport" content="width=device-width, initial-scale=1"/>
+	
+	<title>Communities of Practice - Support Trello All</title>
+	
+	<link href="css/jquery.dataTables.min.css" rel="stylesheet">
+	<link type="text/css" rel="stylesheet" href="https://static.redhat.com/libs/redhat/redhat-font/2/webfonts/red-hat-font.css" media="all" />
+	<link href="css/bootstrap.min.css" rel="stylesheet">
+	<link rel="stylesheet" href="css/style2.css" type="text/css">
+	
+	<script src="js/jquery-1.11.3.min.js"></script>
+	<script src="js/jquery.dataTables.min.js"></script>
+	<script src="js/bootstrap.min.js"></script>
+	<script src="js/ChartNew.js"></script>
+	<script src="js/utils.js"></script>
+	<script src="js/http.js"></script>
+	<script>
+		var jwtToken = "";
+		var contextPath = "";
+	</script>
+</head>
+<body>
+
+<style>
+.container {
+    display: inline-block;
+    cursor: pointer;
+    width: 50px !important;
+}
+.bar1, .bar2, .bar3 {
+    width: 35px;
+    height: 4px;
+    background-color: #333;
+    margin: 6px 0;
+    transition: 0.4s;
+}
+.change .bar1 {
+    -webkit-transform: rotate(-45deg) translate(-5px, 8px) ;
+    transform: rotate(-45deg) translate(-5px, 8px) ;
+}
+.change .bar2 {
+    opacity: 0;
+}
+.change .bar3 {
+    -webkit-transform: rotate(45deg) translate(-8px, -8px) ;
+    transform: rotate(45deg) translate(-8px, -8px) ;
+}
+.adjustment{
+	padding-top: 0px !important;
+	padding-bottom: 0px !important;
+}
+.adjustment>div{
+	padding: 10px 10px !important;
+}
+table tr td:nth-child(1), table tr td:nth-child(6), table tr td:nth-child(7){
+	white-space: nowrap;
+}
+table tr td, table tr th{
+	padding: 3px;
+}
+</style>
+<script>
+function myFunction(x) {
+    x.classList.toggle("change");
+}
+
+$(document).ready(function() {
+  if (null!=Utils.getParameterByName("name")){
+    document.getElementById("title-user").innerText=": "+Utils.getParameterByName("name");
+  }
+  document.getElementById("startDate").value="03/01/"+new Date().getFullYear();
+});
+
+function go(objId){
+	var username=document.getElementById(objId).value;
+	Http.httpGetObject("/api/support/user/"+username, function(data){
+		var displayName=data['displayName'];
+		for (var key in data){
+			if (data.hasOwnProperty(key)){
+				var field=document.getElementById(key);
+				if (undefined!=field){
+					field.innerText=data[key];
+				}
+			}
+		}
+		document.getElementById("dashboardLink").innerHTML="<a target='_new' href='events.html?id="+username+"'>Dashboard</a>";
+		document.getElementById("userEventsLink").innerHTML="<a target='_new' href='events.html?id="+username+"'>Events for "+displayName+"</a>";
+		
+		document.getElementById("pointsBreakdown").innerHTML="";
+		for (var k in data['points']){
+			document.getElementById("pointsBreakdown").innerHTML+="<span>"+k +"="+ data['points'][k]+"</span><br/>";
+		}
+		
+	},function(statusCode, errorText){
+		console.log("Error -> "+statusCode +" -> "+errorText);
+	});
+	
+	var now=new Date();
+	var from=new Date(document.getElementById("startDate").value);
+	var daysOld=Math.round((now.getTime() - from.getTime()) / (1000 * 3600 * 24));
+	var list=document.getElementById("list").value;
+	var org=document.getElementById("org").value;
+	
+	document.getElementById("cardData").innerHTML="<tr><td colspan='7'><center>Loading...</center></td></tr>";
+	
+	Http.httpGetObject("/api/support/trello/"+username+"/cards?org="+org+"&daysOld="+daysOld+(list.length>0?"&list="+list:""), function(data){
+		document.getElementById("cardData").innerHTML="";
+		for (var key in data){
+			var card = data[key];
+			var boardShortId=card['boardShortId'];
+			var boardName=card['boardName'];
+			var cardShortId=card['shortId'];
+			var pointsFromCardTitle=card['expectedPoints'];
+			var dateMovedToDone=card['completedDate'];
+			var trelloUsername=card['trelloId'];
+			
+			if (new Date(dateMovedToDone)<new Date(document.getElementById("startDate").value)){
+				continue;
+			}
+			
+			document.getElementById("cardData").innerHTML+="<tr>"+
+				"<td><input onchange='calc();' name='calcPoints' id='cbx-"+cardShortId+"' type='checkbox' data-value='"+pointsFromCardTitle+"' "+(dateMovedToDone?"checked":"")+"/></td>"+
+				"<td><a href='https://trello.com/b/"+boardShortId+"'>"+boardName+"</a>/"+card['listName']+"/<a href='https://trello.com/c/"+cardShortId+"'>"+card['name']+"</a></td>"+
+				"<td>"+pointsFromCardTitle+"</td>"+
+				"<td>"+(dateMovedToDone?dateMovedToDone:"Never")+"</td>"+
+				"<td>"+card['hasCardUserDupeRecord']+"</td>"+
+				"<td><a href='support-trello-card.html?username="+username+"&cardShortId="+card['shortId']+"'>open</a></td>"+
+				"</tr>";
+		}
+		document.getElementById("cardData").innerHTML+="<tr><td></td><td></td><td id='totals' style='font-weight:bold;'></td><td colspan='4'></td></tr>";
+		calc();
+	},function(statusCode, errorText){
+		console.log("Error -> "+statusCode +" -> "+errorText);
+	});
+}
+
+function calc(){
+	var total=0;
+	for (var obj of document.getElementsByName("calcPoints"))
+		total+=(obj.checked?parseInt(obj.dataset.value):0);
+	document.getElementById("totals").innerHTML=total;
+}
+</script>
+
+<div id="main_nav" class="navbar">
+  <div class="navbar-header">
+    <a href="/" class="navbar-brand2"><img role="logo" src="images/logo.svg"/>
+    	<span class="navbar-brand3"></span>
+    </a>
+  </div>
+  <div class="collapse navbar-collapse bs-example-js-navbar-collapse">
+    <ul class="nav navbar-nav">
+      <li class="dropdown">
+        <a aria-expanded="false" aria-haspopup="true" role="button" data-toggle="dropdown" class="menu-title dropdown-toggle" href="#" id="drop2">
+          Ninja Program
+          <span class="caret"></span>
+        </a>
+        <ul aria-labelledby="drop2" class="dropdown-menu">
+          <li><a href="scorecards.html">Scorecards</a></li>
+          <li><a href="leaderboard.html">Leaderboard</a></li>
+          <li><a href="events.html">Events</a></li>
+          <li><a href="tasks.html">Tasks</a></li>
+          <li><a href="https://docs.google.com/a/redhat.com/forms/d/e/1FAIpQLSdWGcCks2zKKnVoZFQz3CieLQDc1lsSex_Knwh_-eyRm0ZQTg/viewform">Registration Form</a></li>
+          <li><a href="https://docs.google.com/spreadsheets/d/1E91hT_ZpySyvhnANxqZ7hcBSM2EEd9TqfQF-cavB8hQ">Responses Spreadsheet</a></li>
+          <li><a href="support-trello-card.html">Support - Trello Query</a></li>
+          <li><a href="support-trello-all.html">Support - Trello Reconcilliation</a></li>
+        </ul>
+      </li>
+    </ul>
+    <ul class="nav navbar-nav">
+      <li class="dropdown">
+        <a aria-expanded="false" aria-haspopup="true" role="button" data-toggle="dropdown" class="menu-title dropdown-toggle" href="#" id="drop2">
+          Admin
+          <span class="caret"></span>
+        </a>
+        <ul aria-labelledby="drop2" class="dropdown-menu">
+          <li><a href="config.html">Config (Here be dragons!)</a></li>
+          <li><a href="database.html">Database (Here be dragons!)</a></li>
+        </ul>
+      </li>
+    </ul>
+    <ul class="nav navbar-nav navbar-right">
+      <li class="dropdown" id="fat-menu">
+        <a aria-expanded="false" aria-haspopup="true" role="button" data-toggle="dropdown" class="dropdown-toggle adjustment" href="#" id="drop3">
+          <div class="container" onclick="myFunction(this)" style="height:56px">
+					  <div class="bar1"></div>
+					  <div class="bar2"></div>
+					  <div class="bar3"></div>
+					</div>
+          <span class="caretx"></span>
+        </a>
+        <ul aria-labelledby="drop3" class="dropdown-menu">
+          <li><a href="api/logout">Log out</a></li>
+        </ul>
+      </li>
+    </ul>
+  </div>
+</div>
+
+<div class="navbar-connector"></div>
+<div class="navbar-title">
+	<h2><span class="navbar-title-text">Support<span id="title-user"></span></span></h2>
+</div>
+
+<div>
+	<table>
+		<tr>
+			<td>Starting Date:</td>
+			<td><input type="text" id="startDate" value="01-03-2019"/></td>
+		</tr>
+		<tr>
+			<td>Trello Organization:</td>
+			<td>
+				<select id="org">
+					<option value="redhatcop">redhatcop</option>
+					<option value="servicesmarketing">servicesmarketing</option>
+					<option value="kmocopsteam">kmocopsteam</option>
+				</select>
+			</td>
+		</tr>
+		<tr>
+			<td>Trello List (empty for cards on all lists):</td>
+			<td><input type="text" id="list" value="Done"/></td>
+		</tr>
+		<tr>
+			<td>Please enter your Red Hat username:</td>
+			<td><input type="text" id="supportUsername"/></td>
+			<td><input type="button" name="go" value="Go!" onclick="go('supportUsername');"/></td>
+		</tr>
+	</table>
+</div>
+
+<center>
+	<h3>User Information</h3>
+	<div>
+		<table border=1 style="width: 50%">
+			<tr><td>Date registered:</td><td><span id="date_registered"></span></td></tr>
+			<tr><td>Username:</td><td><span id="username"></span></td></tr>
+			<tr><td>Display Name:</td><td><span id="displayName"></span></td></tr>
+			<tr><td>Geo:</td><td><span id="geo"></span></td></tr>
+			<tr><td>Level:</td><td><span id="level"></span>(<span id="levelChanged"></span>)</td></tr>
+			<tr><td>Email:</td><td><span id="email"></span></td></tr>
+			<tr><td>Trello Username:</td><td><span id="trello_username"></span></td></tr>
+			<tr><td>Github Username:</td><td><span id="github_username"></span></td></tr>
+			<tr><td>Gitlab Username:</td><td><span id="gitlab_username"></span></td></tr>
+			<tr><td>Link to Ninja Dashboard: </td><td><span id="dashboardLink"></span></td></tr>
+			<tr><td>Link to All Ninja Events:</td><td><span id="userEventsLink"></span></td></tr>
+			<tr><td>Points Breakdown:</td><td><span id="pointsBreakdown"></span></td></tr>
+		</table>
+	</div>
+</center>
+
+<center>
+	<h3>Trello Reconcilliation</h3>
+	<table border=1 style="width: 95%">
+		<thead>
+			<tr>
+				<th></th>
+				<th>Trello Card (Board/List/Card Title)</th>
+				<th>Point Expected</th>
+				<th><span title="Using Trello Activity logs, this is the date this card moved to (or passed) Done. It doesnt mean it's in the Done column now, it means it has been in the past">Date moved to Done</span></th>
+				<th><span title="Does a 'duplicate check' record exist for this card + user ID in the Ninja database? If so, then the card has been counted and they've accrued points for this card">Has been counted?</span></th>
+				<th>Investigate further</th>
+			</tr>
+		</thead>
+		<tbody id="cardData">
+		</tbody>
+	</table>
+</center>
+
+</body>
+</html>
+

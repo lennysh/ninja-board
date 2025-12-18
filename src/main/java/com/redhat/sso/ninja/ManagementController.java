@@ -1,10 +1,6 @@
 package com.redhat.sso.ninja;
 
 import java.io.IOException;
-import java.net.URI;
-import java.text.SimpleDateFormat;
-import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -290,8 +286,6 @@ public class ManagementController {
         log.debug(user + " user data for scorecards " + (scorecard != null ? "found" : "NOT FOUND!"));
         log.debug(user + " user data for userInfo " + (userInfo != null ? "found" : "NOT FOUND!"));
 
-        String payload = "{\"status\":\"ERROR\",\"message\":\"Unable to find user: " + user + "\", \"displayName\":\"You (" + user + ") are not registered\"}";
-
         Map<String, Object> data = new HashMap<>();
         data.put("userId", user);
         if (null != scorecard)
@@ -466,6 +460,52 @@ public class ManagementController {
         wrapper.put("data", data);
 
         return Response.status(200).entity(wrapper).build();
+    }
+    
+    @POST
+    @Path("/login")
+    @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
+    @Produces(MediaType.TEXT_PLAIN)
+    public Response login(@jakarta.ws.rs.FormParam("username") String username, @jakarta.ws.rs.FormParam("password") String password) {
+        log.info("/login");
+        log.info("Controller::login():: username=" + username + ", password=****");
+        
+        String jwtToken = "";
+        
+        Map<String, String> userAttemptingLogin = database.getUsers().get(username);
+        if (null != userAttemptingLogin) {
+            String base64EncodedActualPassword = userAttemptingLogin.get("password");
+            String base64EncodedPasswordAttempt = java.util.Base64.getEncoder().encodeToString(password.getBytes());
+            
+            if (base64EncodedActualPassword.equals(base64EncodedPasswordAttempt)) {
+                log.info("Login successful");
+                jwtToken = "ok";
+            } else {
+                log.info("Login failure - incorrect password");
+            }
+        } else {
+            log.info("Login failure - user not found");
+        }
+        
+        if ("".equals(jwtToken)) {
+            log.info("Login failure");
+            return Response.status(401).entity("Login failed").build();
+        }
+        
+        return Response.status(302)
+                .header("Location", "../index.html")
+                .header("x-access-token", jwtToken)
+                .build();
+    }
+    
+    @GET
+    @Path("/logout")
+    @Produces(MediaType.TEXT_PLAIN)
+    public Response logout() {
+        log.info("/logout");
+        return Response.status(302)
+                .header("Location", "../index.html")
+                .build();
     }
 }
 
